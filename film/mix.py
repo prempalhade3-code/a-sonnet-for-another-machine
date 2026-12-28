@@ -88,3 +88,46 @@ score=db(2.5)*ducked(filt(pad,45,2400,1)*.9+pl+conv(pad*.5+pl,ir(3.2,4200))*.55,
 def noise(lo,hi):x=filt(rg.standard_normal((N,2)),lo,hi);return x/np.sqrt((x**2).mean())
 def slow(per,a,b):p=np.arange(0,DUR+per*2,per);return np.interp(tt,p,rg.uniform(a,b,len(p)))
 lakeE=env([(0,1),(11.2,1),(12.6,.0),(98.4,0),(104.5,1),(178,1),(178.6,.6)]);
+wat=np.stack([noise(260,1500)[:,c]*slow(.9,.15,1)*slow(3.1,.5,1) for c in(0,1)],1)+.5*noise(1800,5200)*slow(.5,.0,1)[:,None]**3
+amb=wat*(lakeE*db(-41))[:,None]+noise(60,260)*(lakeE*db(-46))[:,None]+noise(500,1400)*(lakeE*slow(4.3,.2,1)*db(-51))[:,None]
+rm=1-env([(0,1),(11.2,1),(12.6,0),(98.4,0),(102,1),(178.6,1)]);amb+=noise(50,170)*(rm*db(-42))[:,None]+(np.sin(2*np.pi*87.31*tt)*rm*db(-50)*slow(2.7,.5,1))[:,None]
+nt=env([(0,0),(136,0),(142,.8),(178,1)]);cr=np.sin(2*np.pi*4350*tt)*np.clip(np.sin(2*np.pi*31*tt),0,1)*(np.sin(2*np.pi*.83*tt)>.1);amb[:,0]+=cr*nt*db(-56);amb[:,1]+=np.roll(cr,9000)*nt*db(-58)
+sfx=z()
+def burst(at,d,lo,hi,g,pn=0,a=.35):
+    n=int(d*SR);t=np.arange(n)/n;x=filt(rg.standard_normal(n+400),lo,hi)[:n];x/=np.sqrt((x**2).mean());e=np.minimum(t/a,1)**1.6*np.minimum((1-t)/(1-a),1)**1.6;add(sfx,x*e,at,db(g),pn)
+for a,d,g,p in[(.2,1.2,-42,-.1),(2.8,1.0,-41,-.2),(4.0,.8,-45,.2),(30.1,.5,-43,.1),(31.6,.4,-45,.1),(72.8,1.1,-43,0),(95.7,.9,-41,-.1),(141,1,-44,0),(163,1.2,-45,0),(166,1.0,-43,.1)]:burst(a,d,900,5200,g,p)
+for i in range(8):burst(105.05+.12*i,2.2,500,3800,-43,(i-3.5)*.2,.45)
+t=122.2
+while t<137.6:burst(t,.9,600,3800,-43 if t<132 else -48,rg.uniform(-.6,.6));t+=.61
+def tick(at,f,g,pn=0,d=.05):n=int(d*8*SR);t=np.arange(n)/SR;add(sfx,(np.sin(2*np.pi*f*t)+.5*np.sin(2*np.pi*f*2.76*t))*np.exp(-t/d),at,db(g),pn)
+for f in(5200,7600):tick(2.62,f,-37,.05,.22)
+i=int(np.ceil(34.3*2.2))
+while i/2.2<38.2:tick(i/2.2,880 if i%8 else 1320,-31,.3,.05);i+=1
+def key(a,b,r,g):
+    t=a
+    while t<b:burst(t,.018,2400,7000,g+rg.uniform(-5,2),rg.uniform(-.7,.7),.1);t+=rg.exponential(1/r)
+key(14,29,9,-44);key(150.3,156.9,8,-45)
+def step(at,g,pn,hi=420):burst(at,.09,70,hi,g,pn,.08);burst(at+.012,.05,900,2600,g-13,pn,.1)
+for i in range(6):
+    for j in range(3):step(148.75+.15*i+j*.52,-35,(i-2.5)*.22)
+t=122.3
+while t<137.6:
+    for _ in range(3):step(t+rg.uniform(-.05,.05),-39 if t<132 else -45,rg.uniform(-.7,.7),260)
+    t+=.785
+burst(10.9,2.6,120,900,-33,0,.6);burst(98.2,7.5,40,220,-29,0,.62);burst(100,6,300,1600,-37,.2,.6);burst(110,3.2,700,2600,-46,-.5,.4)
+for i in range(26):tick(140.2+i*.13+rg.uniform(0,.05),[1396.9,2093,1568,1760,2489,2793][i%6],-47+i*.18,rg.uniform(-.6,.6),.25)
+fxb=amb+sfx+conv(sfx,ir(1.4,4200))*.35;fxb=ducked(fxb,3)
+fade=np.minimum(1,np.arange(N)/(SR*.03))*np.minimum(1,(N-1-np.arange(N))/(SR*.9))
+B={'voice':voice,'original':org,'score':score,'fx':fxb};mix=sum(B.values())*fade[:,None]
+# soft-knee peak control
+pk=np.abs(mix).max(1);w=int(.004*SR);pk=np.maximum.reduce([np.roll(pk,s) for s in range(-w,w,24)]);g=np.minimum(1,db(-2.5)/np.maximum(pk,1e-6));g=np.convolve(g,np.ones(w)/w,'same');mix*=g[:,None]
+def wr(f,x):
+    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','pcm_s24le',f],stdin=subprocess.PIPE);p.communicate(x.astype(np.float32).tobytes())
+wr('film/audio/mix_raw.wav',mix)
+sg=lambda x,a,b:round(float(20*np.log10(np.sqrt((x[int(a*SR):int(b*SR)]**2).mean())+1e-7)),1)
+print('time   ',*B)
+for i,l in T.items():print(i.ljust(4),*[str(sg(b,l['start'],l['end'])).rjust(7) for b in B.values()])
+print('gaps');ks=list(T.values())
+for a,b in zip(ks,ks[1:]):
+    if b['start']-a['end']>.85:print(a['id'],'>',b['id'],round(a['end'],1),*[str(sg(x,a['end']+.1,b['start']-.1)).rjust(7) for x in B.values()])
+print('tail',*[sg(x,175,178) for x in B.values()],'max limiter dB',round(float(20*np.log10(g.min())),1),'share >3dB',round(float((g<.708).mean()),5))
