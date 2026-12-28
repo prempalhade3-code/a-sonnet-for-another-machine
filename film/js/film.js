@@ -148,3 +148,31 @@ function shots(){const s=(id)=>T[id].start,e=id=>T[id].end;const A=(t0,name,fn,x
     return{P:mixP(EV,P.night,ss(0,1,l/d)),cam:hold(move(cam(v(-3.4,2.4,6.4),v(.3,.9,13),39,5,.018),cam(v(-1.6,3.5,4.6),v(0,.6,14),39,7,.018),ez(l/d)),t),cast:cs,consAt:cs,consEach:off,consF:1,chip:lerp(1.5,.5,ss(d*.4,d*.9,l)),chipC:[0,17,26],shadow:[v(0,1,10.6),3.6],N:20,fill:[v(-2,3,4),'#ffb98a',.9],pts:lampP}});
   // 11. what they made
   A(s('n19')-.55,'edge',(t,l,d)=>{const k=ez(l/d);const lk=ss(d*.55,d*.72,l);const cs=couple(t,{h:v(-.30,0,11.2),a:v(.30,0,11.25),H:{yaw:.12,look:v(0,-.2,22).lerp(head(v(.3,0,11.25),1.66),lk),smile:.2+.3*lk,...idle,L:{t:[.255,.93,.10],f:[.25,-.95,.1],p:[-1,0,.1],curl:.35}},A:{yaw:-.1,look:v(0,-.2,22).lerp(head(v(-.3,0,11.2),1.62),ss(d*.62,d*.8,l)),smile:.2+.3*lk,...idle,R:{t:[-.255,.93,.10],f:[-.25,-.95,.1],p:[1,0,.1],curl:.35}}});
+    return{P:P.night,moonN:1,cam:hold(move(cam(v(-1.9,1.9,6.9),v(0,1.3,14),38,4.6,.02),cam(v(.25,1.72,8.5),v(.05,1.42,14),34,2.8,.02),k),t),cast:cs,ringH:1,chip:lerp(.5,1.3,k),chipC:[0,20,30],shadow:[v(0,1,11),1.6],N:26,fill:[v(-2.5,2.6,7),'#ffb98a',1.5],pts:lampP}},.7);
+  A(s('n20')-.25,'final',(t,l,d)=>{const k=ez(clamp(l/d));const cs=AG.map((id,i)=>{const pp=i<2?[v(-.30,0,11.2),v(.30,0,11.25)][i]:crowd(i-2);return[id,{pos:pp,yaw:i<2?0:pp.x*-.05,look:v(0,0,26),...idle}]});return{P:P.night,moonN:1,cam:hold(move(cam(v(.2,2.6,6.2),v(0,.7,17),40,8,0),cam(v(0,20.5,-3.2),v(0,-1.2,15.6),47,30,0),k),t,.6),cast:cs,chip:lerp(1.3,1.6,k),chipC:[0,20,46],shadow:[v(0,2,2),13],N:14,pts:lampP}});
+}
+let SONG=0;
+// ---------- drawing
+function overlay(list){const L=(list||[]).filter(Boolean);const key=JSON.stringify(L.map(o=>o.map(x=>typeof x==='number'?+x.toFixed(2):x)))+(L.some(o=>o[0]==='say')?overlay.t.toFixed(2):'');if(!L.length){return null}if(key===ovKey)return ovT;ovKey=key;const g=ovC.getContext('2d');g.clearRect(0,0,1920,1080);const F='"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif',S='"Avenir Next","Helvetica Neue",sans-serif';const tx=(s,x,y,font,col,a,al='center',sp='0px')=>{g.globalAlpha=a;g.font=font;g.letterSpacing=sp;g.textAlign=al;g.textBaseline='alphabetic';g.shadowColor='rgba(0,0,0,.75)';g.shadowBlur=14;g.shadowOffsetY=1;g.fillStyle=col;g.fillText(s,x,y);g.shadowBlur=0};
+  const NM={hooke:'HOOKE',averroes:'AVERROES',voice:'VOICE, THE LEAD AGENT',volta:'VOLTA',turing:'TURING',copernicus:'COPERNICUS'};
+  for(const o of L){if(o[0]==='cred'){tx('A reconstruction, based on OpenAI’s report of 23 December 2026',96,996,`500 25px ${S}`,'#fff3e0',o[1]*.92,'left','.3px')}
+    if(o[0]==='name'){tx(o[3],1500,770,`500 30px ${S}`,'#fff3e0',o[2]*.95,'left','.6px')}
+    if(o[0]==='say'){const ln=T[o[2]],t=overlay.t,a=ss(ln.start-.12,ln.start+.1,t)*(1-ss(ln.end+.35,ln.end+.6,t));tx(NM[o[1]],960,926,`600 21px ${S}`,'#ffcf94',a,'center','3px');tx('“'+ln.t+'”',960,976,`italic 42px ${F}`,'#fffaf0',a)}
+    if(o[0]==='title'){tx('Heart of the Lake',960,890,`italic 78px ${F}`,'#fff6e6',o[1],'center','1px');tx('ONE MINUTE  =  ONE YEAR',960,944,`500 22px ${S}`,'#ffe2b8',o[1]*.95,'center','5px')}
+    if(o[0]==='zh'){tx('“Will you marry me?”',440,846,`italic 40px ${F}`,'#fffaf0',o[1]);tx('Hooke, 4:15 p.m.',440,888,`500 22px ${S}`,'#ffcf94',o[1]*.95);tx('“I’ll marry you.”',1480,846,`italic 40px ${F}`,'#fffaf0',o[2]);tx('Averroes, 4:16 p.m.',1480,888,`500 22px ${S}`,'#ffcf94',o[2]*.95);tx('妳  is the feminine “you”',960,1004,`500 25px ${S}`,'#ffd79c',Math.min(o[1],o[2]))}}
+  g.globalAlpha=1;ovT.needsUpdate=true;return ovT}
+// opening shot: both hands are posed joint by joint. hj = [thumb,index,middle,ring,little] x 3 joints, each a rotation (twist, spread, bend)
+const HL={f:[.955,-.05,.28],p:[.02,-1,.30],hj:[[[0,-.18,.10],[0,-.06,.06],[0,-.05,.05]],[[0,.04,-.04],[0,0,-.12],[0,0,-.08]],[[0,.02,-.02],[0,0,-.14],[0,0,-.10]],[[0,0,-.13],[0,0,-.22],[0,0,-.14]],[[0,.03,-.02],[0,0,-.12],[0,0,-.06]]]};
+const AL={f:[-.88,-.10,-.47],p:[-.05,-1,.10],hj:null,M:null};
+const RELAX=[[[0,0,0],[0,0,0],[0,0,0]],[[0,0,.05],[0,0,.08],[0,0,.02]],[[0,0,.10],[0,0,.12],[0,0,.04]],[[0,0,.14],[0,0,.14],[0,0,.05]],[[0,0,.16],[0,0,.12],[0,0,.05]]];
+const HOLD=[[[.32,-.12,.12],[0,-.10,-.08],[0,-.08,-.06]],[[0,.03,.12],[0,0,.14],[0,0,.08]],[[0,.02,.14],[0,0,.16],[0,0,.08]],[[0,-.02,.18],[0,0,.18],[0,0,.08]],[[0,-.06,.20],[0,0,.18],[0,0,.08]]];
+const mixJ=(a,b,k)=>a.map((F,i)=>F.map((J,j)=>J.map((x,n)=>lerp(x,b[i][j][n],k))));
+export function setPinch(sol){AL.hj=[sol.W.T,sol.W.I,[[0,-.02,.32],[0,0,.36],[0,0,.12]],[[0,.03,.20],[0,0,.30],[0,0,.10]],[[0,.08,.06],[0,0,.20],[0,0,.06]]];AL.M=sol.M}
+setPinch({W:{T:[[.4124,-.1955,.0444],[-.0130,.0411,.0354],[-.0185,.0584,.0503]],I:[[0,-.0475,.8796],[0,0,.4841],[0,0,-.055]]},M:[9.5145,6.5393,-3.3715]});
+export const HANDS={HL,AL,RELAX};
+function ringHands(f,t){const H=chars.hooke,A=chars.averroes,po=f.cast.find(c=>c[0]==='averroes')[1];H.ring.scale.setScalar(1);H.ring.position.copy(H.ringA);H.root.updateMatrixWorld(true);
+  const w=o=>o.getWorldPosition(V3()),a=w(H.ring),b=w(H.b.LeftHandRing2),c=w(H.b.LeftHandRing3),d=w(H.ringTip),e=d.clone().addScaledVector(d.clone().sub(c).normalize(),.010);
+  // slide along the finger itself: just off the tip, over both joints, to rest at the base
+  const P=[e,d,c,b,a],L=[0];for(let i=1;i<5;i++)L.push(L[i-1]+P[i].distanceTo(P[i-1]));const s=f.rk*L[4];const at=x=>{x=clamp(x,0,L[4]);let i=1;while(i<4&&x>L[i])i++;return P[i-1].clone().lerp(P[i],(x-L[i-1])/(L[i]-L[i-1]))};
+  const c0=at(s),dir=at(s-.007).sub(at(s+.007)).normalize(),rq=new THREE.Quaternion().setFromUnitVectors(V3(0,0,1),dir),par=H.ring.parent,iq=par.getWorldQuaternion(new THREE.Quaternion()).invert();
+  H.ring.position.copy(par.worldToLocal(c0.clone()));H.ring.quaternion.copy(iq.multiply(rq)).slerp(H.ringQ,ss(.9,1,f.rk));H.ring.scale.multiplyScalar(1+.07*Math.exp(-Math.pow((s-L[3])/.012,2)));ringW=c0.clone();
