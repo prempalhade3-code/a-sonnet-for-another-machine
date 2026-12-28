@@ -165,3 +165,36 @@ export class Char{
     // rest hand frames
     this.H={};for(const S of['Left','Right']){const h=REST[S+'Hand'].p,f=V3().subVectors(REST[S+'HandMiddle1'].p,h).normalize(),k=V3().subVectors(REST[S+'HandIndex1'].p,REST[S+'HandPinky1'].p),p=V3().crossVectors(f,k).normalize();if(S==='Right')p.negate();this.H[S]={f,p,B:basis(f,p),ax:V3().crossVectors(f,p).normalize()}}
     this.so={};for(const S of['Left','Right']){const s=S==='Left'?1:-1,o=V3(-s*.03,-.004,0);this.so[S]=o;const pr=REST[S+'Shoulder'];const loc=o.clone().applyQuaternion(pr.q.clone().invert());this.b[S+'Arm'].position.add(loc)}this.D={};this.P={};this.vel=V3();this.lag=V3();this.lv=V3();this.last=null;this.blinkT=r()*3;this.sd=r()*100;this.faceAmt={}}
+  // pose: {pos,yaw,lean,twist,bow,look:Vector3(world),lookW, L:{t:[x,y,z],pole,f,p,w,curl}, R:{...}, smile, brow, vis:{}, t, step}
+  pose(o,dt=1/30){const D=this.D,P=this.P,b=this.b,t=o.t,sd=this.sd,root=this.root,k=root.scale.x;
+    root.position.copy(o.pos);root.rotation.y=o.yaw;const wk=o.walk||0,ph=o.phase||0;root.position.y+=wk*.012*Math.sin(ph*2);root.updateMatrixWorld(true);
+    const br=Math.sin(t*1.5+sd)*.5+.5,sw=noise1(t*.23,sd)*.02,sw2=noise1(t*.19,sd+9)*.02;
+    const extra={Hips:EUL((o.bow||0)*.25,(o.twist||0)*.25+wk*.05*Math.sin(ph),sw*.8+(o.hip||0)),Spine:EUL((o.bow||0)*.3+(o.lean||0),(o.twist||0)*.25-wk*.04*Math.sin(ph),-sw-(o.hip||0)*.8),Spine1:EUL((o.bow||0)*.25-br*.008,(o.twist||0)*.25,sw2*.5),Spine2:EUL((o.bow||0)*.2-br*.012,(o.twist||0)*.25,0)};
+    let prev=null;P.Hips=REST.Hips.p.clone();P.Hips.x+=sw*.5;
+    const fk=(n,par,q)=>{D[n]=D[par].clone().multiply(q||Q());P[n]=V3().subVectors(REST[n].p,REST[par].p).applyQuaternion(D[par]).add(P[par])};
+    D.Hips=extra.Hips;fk('Spine','Hips',extra.Spine);fk('Spine1','Spine',extra.Spine1);fk('Spine2','Spine1',extra.Spine2);
+    fk('Neck','Spine2');fk('Head','Neck');
+    // look-at, split across neck, head and eyes
+    let ey=0,ep=0;{const lw=o.lookW??1,hp=P.Head.clone().add(V3(0,.09,.06));const T=o.look?root.worldToLocal(o.look.clone()):V3(0,1.62,3);const d=T.sub(hp).applyQuaternion(D.Spine2.clone().invert());let y=Math.atan2(d.x,d.z),p=-Math.atan2(d.y,Math.hypot(d.x,d.z));y=clamp(y,-1.25,1.25);p=clamp(p,-.55,.6);const hy=y*(o.headK??.82)*lw+noise1(t*.45,sd+3)*.025,hx=p*(o.headK??.8)*lw+noise1(t*.5,sd+5)*.018+(o.nod||0),hz=(o.tilt||0)+noise1(t*.3,sd+7)*.02;
+      D.Neck=D.Spine2.clone().multiply(EUL(hx*.4,hy*.42,hz*.4));P.Head=V3().subVectors(REST.Head.p,REST.Neck.p).applyQuaternion(D.Neck).add(P.Neck);D.Head=D.Spine2.clone().multiply(EUL(hx,hy,hz));ey=clamp(y-hy,-.45,.45);ep=clamp(p-hx,-.35,.35)}
+    const sac=Math.floor(t*1.1+sd);ey+=(hash(sac+sd)-.5)*.05;ep+=(hash(sac+sd+9)-.5)*.03;
+    for(const S of['Left','Right']){const s=S==='Left'?1:-1,a=o[S[0]]||{};const T=a.t&&a.t.isVector3?a.t.clone():V3(...(a.t||[s*.26,.86,.06]));
+      const sh=clamp((T.y-1.3)*.55+(a.shrug||0)-.16,-.17,.3);D[S+'Shoulder']=D.Spine2.clone().multiply(EUL(0,0,s*sh));P[S+'Shoulder']=V3().subVectors(REST[S+'Shoulder'].p,REST.Spine2.p).applyQuaternion(D.Spine2).add(P.Spine2);P[S+'Arm']=V3().subVectors(REST[S+'Arm'].p,REST[S+'Shoulder'].p).add(this.so[S]).applyQuaternion(D[S+'Shoulder']).add(P[S+'Shoulder']);
+      if(a.world)root.worldToLocal(T);else if(!a.abs)T.sub(P0).applyQuaternion(D.Spine2).add(P.Spine2);
+      if(!a.still)T.y+=noise1(t*.4,sd+s*4)*.006;if(!a.still)T.x+=noise1(t*.35,sd+s*6)*.005;
+      const pA=P[S+'Arm'],u0=V3().subVectors(REST[S+'ForeArm'].p,REST[S+'Arm'].p),f0=V3().subVectors(REST[S+'Hand'].p,REST[S+'ForeArm'].p),l1=u0.length(),l2=f0.length(),v=V3().subVectors(T,pA);let L=v.length();const mx=(l1+l2)*.995;if(L>mx){v.multiplyScalar(mx/L);L=mx}v.normalize();
+      const pole=V3(...(a.pole||[s*.55,-.8,-.55])).applyQuaternion(D.Spine2);pole.addScaledVector(v,-pole.dot(v)).normalize();const ca=clamp((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1),e=pA.clone().addScaledVector(v,l1*ca).addScaledVector(pole,l1*Math.sqrt(1-ca*ca)),h=pA.clone().addScaledVector(v,L);
+      const u=V3().subVectors(e,pA).normalize(),f=V3().subVectors(h,e).normalize();u0.normalize();f0.normalize();const n0=V3().crossVectors(u0,f0).normalize(),n1=V3().crossVectors(u,f);if(n1.lengthSq()<1e-5)n1.crossVectors(pole,v).negate();n1.normalize();
+      D[S+'Arm']=basis(u,n1).multiply(basis(u0,n0).invert());D[S+'ForeArm']=basis(f,n1).multiply(basis(f0,n0).invert());P[S+'ForeArm']=e;P[S+'Hand']=h;
+      const H=this.H[S];let dh=D[S+'ForeArm'].clone();if(a.f){const F=V3(...a.f).normalize(),N=V3(...(a.p||[-s,0,0])).normalize();if(a.wf){const iq=root.quaternion.clone().invert();F.applyQuaternion(iq);N.applyQuaternion(iq)}N.addScaledVector(F,-F.dot(N)).normalize();const w=basis(F,N).multiply(H.B.clone().invert());if(!a.abs&&!a.world)w.premultiply(D.Spine2);dh.slerp(w,a.w??.9);D[S+'ForeArm'].slerp(basisTwist(D[S+'ForeArm'],dh,f),.5)}
+      D[S+'Hand']=dh;const cu=a.curl??.28,wob=noise1(t*.5,sd+s)*.03;
+      if(a.hj){const W=(w)=>{const v=V3().addScaledVector(H.f,s*w[0]).addScaledVector(H.p,s*w[1]).addScaledVector(H.ax,w[2]),L=v.length();return L<1e-7?Q():Q().setFromAxisAngle(v.divideScalar(L),L)};FING.forEach((F,fi)=>{let q=dh.clone();for(let j=0;j<3;j++){q=q.clone().multiply(W(a.hj[fi][j]));D[S+'Hand'+F+(j+1)]=q}})}else FING.forEach((F,fi)=>{let c=(Array.isArray(a.fc)?a.fc[fi]:cu+(fi-2)*.05)+wob;const th=fi===0;let q=dh.clone();if(th)q.multiply(Q().setFromAxisAngle(H.f,s*(a.thumb??.15)));for(let j=1;j<=3;j++){const n=S+'Hand'+F+j;if(j===1&&!th)q.multiply(Q().setFromAxisAngle(H.p,s*[0,-.1,0,.09,.2][fi]*(a.splay??1)));q=q.clone().multiply(Q().setFromAxisAngle(H.ax,(th?.35:[.8,1.05,.7][j-1])*c));this.fset(n,q)}});}
+    for(const n of ORDER){const r=REST[n],pq=r.par?D[r.par].clone().multiply(REST[r.par].q):A.pq;b[n].quaternion.copy(pq.clone().invert().multiply(D[n].clone().multiply(r.q)))}
+    for(const S of['Left','Right'])for(const F of FING)for(let j=1;j<=3;j++){const n=S+'Hand'+F+j,r=REST[n],pd=D[r.par]||D[S+'Hand'];b[n].quaternion.copy(pd.clone().multiply(REST[r.par].q).invert().multiply(D[n].clone().multiply(r.q)))}
+    this.mdl.position.set(sw*.5,0,0);root.updateMatrixWorld(true);
+    // face
+    const bl0=(t+this.sd)%(3.1+hash(Math.floor((t+this.sd)/4)+sd)*1.6),bl=Math.max(o.blink||0,bl0<.07?bl0/.07:bl0<.19?1-(bl0-.07)/.12:0);const F={eyeBlinkLeft:bl,eyeBlinkRight:bl,mouthSmileLeft:.1+(o.smile||0),mouthSmileRight:.09+(o.smile||0)*.93,cheekSquintLeft:(o.smile||0)*.5,cheekSquintRight:(o.smile||0)*.5,eyeSquintLeft:.12+(o.smile||0)*.35,eyeSquintRight:.12+(o.smile||0)*.35,browInnerUp:(o.brow||0)+noise1(t*.3,sd+2)*.05,browOuterUpLeft:(o.brow||0)*.3,browOuterUpRight:(o.brow||0)*.3,jawOpen:(o.jaw||0)};
+    const R=ey/.5,U=-ep/.45;F.eyeLookOutLeft=clamp(R);F.eyeLookInRight=clamp(R);F.eyeLookInLeft=clamp(-R);F.eyeLookOutRight=clamp(-R);F.eyeLookUpLeft=F.eyeLookUpRight=clamp(U);F.eyeLookDownLeft=F.eyeLookDownRight=clamp(-U);if(o.vis)for(const n in o.vis)F[n]=(F[n]||0)+o.vis[n];
+    for(const m of this.morph)for(const n in m.morphTargetDictionary)m.morphTargetInfluences[m.morphTargetDictionary[n]]=F[n]||0;
+    if(this.eyeM)this.eyeM.uE.value=bl;this.cloth(o,dt)}
+  fset(n,q){this.D[n]=q}
