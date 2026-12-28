@@ -1,0 +1,20 @@
+<!doctype html><title>Voice recording</title><body><pre id=l></pre><script type=module>
+const log=s=>{document.getElementById('l').textContent+=s+'\n';window.LOG=(window.LOG||[]).concat(s)};
+try{
+const {KokoroTTS}=await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');
+const {LINES,V}=await import('./script.js?'+Date.now());
+log('loading');let lp=0;
+const tts=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX-timestamped',{dtype:'fp32',device:navigator.gpu&&!location.search.includes('wasm')?'webgpu':'wasm',progress_callback:p=>{if(p.progress&&p.progress-lp>20){lp=p.progress;log(p.file+' '+p.progress.toFixed(0))}if(p.progress==100)lp=0}});
+log('loaded');const orig=tts.model;let last,lin;tts.model=async i=>{lin=i;last=await orig(i);return last};
+const only=new URLSearchParams(location.search).get('only')?.split(',');const pre=new URLSearchParams(location.search).get('dir')||'voice';
+let meta={};try{meta=await(await fetch('/film/audio/'+pre+'/meta.json')).json()}catch{}
+for(const L of LINES){if(only&&!only.includes(L.id))continue;
+ const [voice,speed]=V[L.w];const a=await tts.generate(L.say||L.t,{voice,speed});
+ const ids=[...lin.input_ids.data].map(Number);const du=last.durations?[...last.durations.data].map(Number):null;
+ const ph=ids.map(i=>tts.tokenizer.decode([i]));
+ await fetch('/save/film/audio/'+pre+'/'+L.id+'.wav',{method:'POST',body:a.toBlob()});
+ let pk=0;for(const x of a.audio)pk=Math.max(pk,Math.abs(x));
+ meta[L.id]={dur:a.audio.length/a.sampling_rate,ph,du,pk};log(L.id+' '+meta[L.id].dur.toFixed(2)+' '+pk.toFixed(2)+' '+ph.join(''))}
+await fetch('/save/film/audio/'+pre+'/meta.json',{method:'POST',body:JSON.stringify(meta)});log('DONE '+Object.keys(last))
+}catch(e){log('ERR '+e.stack)}
+</script>
