@@ -58,3 +58,63 @@ function silk(spec,part,o={}){const c=k=>new THREE.Color(k);
   const m=new THREE.MeshPhysicalMaterial({color:'#fff',roughness:.5,metalness:0,side:THREE.DoubleSide,sheen:.7,sheenRoughness:.38,normalMap:A.sat,normalScale:new THREE.Vector2(.35,.35),...o.mat});
   const col=o.col||spec.robe,u={uBase:{value:c(col)},uB2:{value:c(o.col2||spec.robe2||col)},uGold:{value:c(o.gold||spec.gold||'#c99a45')},uTrim:{value:c(o.trim||spec.trim||'#7a1420')},uPat:{value:A.br[(o.pat??spec.pat??0)]},uRep:{value:new THREE.Vector2(...(o.rep||[3,3]))},uAmt:{value:o.amt??1},uDye:DYE,uLin:LINEN,uLining:{value:c(spec.lining||'#e9d9c4')}};
   m.sheenColor=c(col).lerp(c('#fff'),.55);m.userData.u=u;
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vB;varying vec2 vS;').replace('#include <begin_vertex>',part==='bodice'?'vec3 transformed=position;vB=position;vS=uv;float axx=abs(position.x);transformed.x-=sign(position.x)*.020*smoothstep(0.,.12,axx);transformed+=normal*mix(.003,.0095,smoothstep(1.47,1.40,position.y));transformed.z+=.012*smoothstep(1.45,1.3,position.y)*step(0.,position.z);float bz=smoothstep(1.10,1.2,position.y)*(1.-smoothstep(1.36,1.45,position.y));transformed.z-=bz*max(0.,transformed.z-.085)*.42;':'#include <begin_vertex>\nvB=position;vS=uv;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vB;varying vec2 vS;uniform vec3 uBase,uB2,uGold,uTrim,uLin,uLining;uniform sampler2D uPat;uniform vec2 uRep;uniform float uAmt,uDye;float gPat=0.;')
+    .replace('#include <map_fragment>',`
+     vec2 pu=vS*uRep;float grad=vS.y;float trim=0.,edge=0.;bool lin=false;vec3 colr;
+     ${part==='bodice'?`if(vB.y<1.03||abs(vB.x)>.27)discard;pu=vec2(atan(vB.x,vB.z)*1.1,vB.y*5.6);grad=0.;float f=step(-.01,vB.z);
+       float y0=1.475,y1=1.10;float k=clamp((y0-vB.y)/(y0-y1),0.,1.);float xl=mix(-.066,.095,pow(k,.85)),xr=-xl;float dl=vB.x-xl,dr=vB.x-xr;float w=.021;
+       float inV=f*step(0.,-(vB.x-(-xl)))*step(0.,vB.x-xl);float b1=f*step(abs(dl),w)*step(vB.y,y0+.02);float b2=f*step(abs(vB.x+xl),w)*step(vB.y,y0+.02);
+       b2*=step(-w,xl*-1.+vB.x)*1.;float over=step(k,.44);trim=max(b1,b2*max(over,step(vB.x,xl)));edge=max(b1*smoothstep(w-.005,w-.003,abs(dl)),b2*trim*(1.-b1)*smoothstep(w-.005,w-.003,abs(vB.x+xl)));lin=(k<.44)&&vB.x>xl+w&&vB.x<-xl-w&&f>.5;`
+      :part==='skirt'?'trim=step(.93,vS.y);edge=step(.918,vS.y)*step(vS.y,.93)+step(.985,vS.y);'
+      :part==='coat'?'float sd=min(vS.x,1.-vS.x);trim=max(step(.95,vS.y),step(sd,.045));edge=max(step(.938,vS.y)*step(vS.y,.95),step(.045,sd)*step(sd,.053))*step(vS.y,.95);'
+      :part==='sleeve'?'trim=step(.9,vS.y);edge=step(.885,vS.y)*step(vS.y,.9)+step(.985,vS.y);'
+      :part==='sash'?'trim=0.;edge=step(.9,vS.y)+step(vS.y,.1);':''}
+     float pat=texture2D(uPat,pu).r*uAmt;colr=mix(uBase,uB2,smoothstep(.15,.95,grad));vec3 tr=uTrim;float tp=texture2D(uPat,pu*2.).r;
+     vec3 dyed=mix(mix(colr,uGold,pat*(1.-trim)*.9),mix(tr,uGold,tp*.75),trim);dyed=mix(dyed,uGold,clamp(edge,0.,1.));if(lin)dyed=uLining;
+     if(!gl_FrontFacing${part==='bodice'?'&&false':''})dyed=mix(uLining*.75,uTrim,trim);
+     float met=clamp(pat*(1.-trim)+tp*trim*.75+edge,0.,1.);if(lin||!gl_FrontFacing)met=0.;
+     vec3 raw=uLin*(1.-.14*pat-.18*trim);diffuseColor.rgb=mix(raw,dyed,uDye);gPat=met*uDye;`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.72,.46,uDye),.34,gPat);')
+    .replace('#include <metalnessmap_fragment>','float metalnessFactor=gPat*.72;')};
+  m.customProgramCacheKey=()=>'silk4'+part;return m}
+const goldM=new THREE.MeshStandardMaterial({color:'#e0ad4f',metalness:1,roughness:.24});
+function hairMat(spec){const m=new THREE.MeshPhysicalMaterial({color:spec.hair||'#17120f',map:A.strand,roughness:.42,metalness:0,specularIntensity:.8,sheen:.14,sheenRoughness:.4,sheenColor:new THREE.Color(spec.hair||'#17120f').lerp(new THREE.Color('#fff'),.35),bumpMap:A.strand,bumpScale:1.6,side:THREE.DoubleSide});
+  m.anisotropy=.75;m.anisotropyRotation=Math.PI/2;return m}
+// ---------- geometry helpers
+function tube(list,pts,w,th,{rad=6,up=null,u0=0,twist=0}={}){ // flattened tapered tube with uv along length
+  const n=pts.length;const pos=[],uv=[],idx=[];const T=V3(),N=V3(),B=V3();
+  for(let i=0;i<n;i++){T.subVectors(pts[Math.min(n-1,i+1)],pts[Math.max(0,i-1)]).normalize();const U=up?up(pts[i],i/(n-1)):V3(0,1,0);B.crossVectors(T,U).normalize();N.crossVectors(B,T).normalize();const s=i/(n-1),W=typeof w==='function'?w(s):w,H=typeof th==='function'?th(s):th;
+    for(let k=0;k<=rad;k++){const a=k/rad*TAU+twist*s;pos.push(pts[i].x+B.x*Math.cos(a)*W+N.x*Math.sin(a)*H,pts[i].y+B.y*Math.cos(a)*W+N.y*Math.sin(a)*H,pts[i].z+B.z*Math.cos(a)*W+N.z*Math.sin(a)*H);uv.push(u0+k/rad*.35,s*1.0)}}
+  for(let i=0;i<n-1;i++)for(let k=0;k<rad;k++){const a=i*(rad+1)+k,b=a+rad+1;idx.push(a,b,a+1,b,b+1,a+1)}
+  list.push({pos,uv,idx})}
+function merge(list){let v=0,q=0;for(const l of list){v+=l.pos.length/3;q+=l.idx.length}const P=new Float32Array(v*3),U=new Float32Array(v*2),I=new Uint32Array(q);let o=0,j=0;for(const l of list){P.set(l.pos,o*3);U.set(l.uv,o*2);for(const i of l.idx)I[j++]=i+o;o+=l.pos.length/3}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(I,1));g.computeVertexNormals();return g}
+class Grid{ // dynamic cloth surface, normals from grid differences
+  constructor(nu,nv,closed,mat,flip){this.nu=nu;this.nv=nv;this.closed=closed;const n=(nu+1)*(nv+1);this.p=new Float32Array(n*3);this.n=new Float32Array(n*3);const uv=new Float32Array(n*2),I=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const k=j*(nu+1)+i;uv[k*2]=i/nu;uv[k*2+1]=j/nv;if(i<nu&&j<nv)flip?I.push(k,k+1,k+nu+1,k+nu+1,k+1,k+nu+2):I.push(k,k+nu+1,k+1,k+nu+1,k+nu+2,k+1)}
+    const g=this.g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.BufferAttribute(this.n,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(I);this.m=new THREE.Mesh(g,mat);this.m.frustumCulled=false;this.m.castShadow=this.m.receiveShadow=true}
+  set(i,j,x,y,z){const k=(j*(this.nu+1)+i)*3;this.p[k]=x;this.p[k+1]=y;this.p[k+2]=z}
+  done(s=1){const{nu,nv,p,n,closed}=this,W=nu+1;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const l=closed?(i===0?nu-1:i-1):Math.max(0,i-1),r=closed?(i===nu?1:i+1):Math.min(nu,i+1),a=(j*W+l)*3,b=(j*W+r)*3,c=(Math.max(0,j-1)*W+i)*3,d=(Math.min(nv,j+1)*W+i)*3,k=(j*W+i)*3;
+      const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[d]-p[c],vy=p[d+1]-p[c+1],vz=p[d+2]-p[c+2];let x=vy*uz-vz*uy,y=vz*ux-vx*uz,z=vx*uy-vy*ux;const L=s/(Math.hypot(x,y,z)||1);n[k]=x*L;n[k+1]=y*L;n[k+2]=z*L}
+    this.g.attributes.position.needsUpdate=this.g.attributes.normal.needsUpdate=true}}
+const dirAE=(az,el)=>{az*=Math.PI/180;el*=Math.PI/180;return V3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))};
+function buildHair(spec){const L=[],r=rng(spec.seed||3),C=scalp.C,bun=dirAE(180,spec.bunEl??50),up=p=>p.clone().sub(C).normalize();
+  const hl=az=>{const a=Math.abs(az);return a<38?lerp(28,25,a/38):a<66?lerp(25,3,(a-38)/28):a<92?lerp(3,-17,(a-66)/26):a<122?lerp(-17,-34,(a-92)/30):lerp(-34,-44,(a-122)/58)};
+  for(let lay=0;lay<2;lay++)for(let i=0;i<74;i++){let az=-180+(i+.5+lay*.5+(r()-.5)*.5)/74*360;const el=hl(az)+(lay?6+r()*7:r()*3-1),root=dirAE(az,el),side=Math.sign(az)||1;
+      const front=Math.abs(az)<75,ctrl=front?dirAE(side*lerp(62,95,Math.abs(az)/75),lerp(56,40,Math.abs(az)/75)):root.clone().lerp(bun,.5).normalize();const pts=[],n=12;
+      for(let k=0;k<n;k++){const t=k/(n-1),d=root.clone().multiplyScalar((1-t)*(1-t)).addScaledVector(ctrl,2*t*(1-t)).addScaledVector(bun,t*t).normalize();const vol=.004+.017*Math.sin(Math.PI*Math.min(1,t*1.25))*(spec.vol??1)+lay*.0035+(r()-.5)*.0012;pts.push(C.clone().addScaledVector(d,scalp.r(d)+vol))}
+      tube(L,pts,s=>(.0098+.003*Math.sin(s*3.1))*(1-.35*s),s=>.0042*(s<.08?s/.08*.8+.2:1),{up,u0:r()})}
+  const B=C.clone().addScaledVector(bun,scalp.r(bun)+.012),bz=bun.clone(),bx=V3(1,0,0),by=V3().crossVectors(bz,bx).normalize().negate();if(by.y<0)by.negate();
+  const at=(x,y,z)=>B.clone().addScaledVector(bx,x).addScaledVector(by,y).addScaledVector(bz,z);
+  const loop=(f,w,h=w*.8,n=30)=>{for(let s=0;s<3;s++){const pts=[];for(let i=0;i<n;i++){const t=i/(n-1),p=f(t);const o=s*TAU/3+t*5;pts.push(p.add(V3(Math.cos(o),Math.sin(o),Math.cos(o+1)).multiplyScalar(w*.45)))}tube(L,pts,x=>w*(.55+.45*Math.sin(Math.PI*clamp(x*.94+.03))),x=>h*(.55+.45*Math.sin(Math.PI*clamp(x*.94+.03))),{u0:r(),rad:7,up:p=>V3().subVectors(p,B).normalize()})}};
+  const st=spec.style||'bun';
+  if(st==='bun'){loop(t=>at(Math.cos(t*TAU*1.6)*.033*(1-t*.35),Math.sin(t*TAU*1.6)*.03*(1-t*.35),.008+t*.034),.0165)}
+  if(st==='loops'){for(const s of[-1,1])loop(t=>at(s*(.014+Math.sin(t*Math.PI)*.046),Math.sin(t*Math.PI*2-.6)*.02+Math.sin(t*Math.PI)*.055,.012+Math.sin(t*Math.PI)*.012),.0125);loop(t=>at(Math.cos(t*TAU)*.02,Math.sin(t*TAU)*.02,.016),.015)}
+  if(st==='high'){loop(t=>at(Math.sin(t*TAU*2.2)*.021*(1-t*.5),.01+t*.075,.004+Math.cos(t*TAU*2.2)*.02*(1-t*.5)),.0155)}
+  if(st==='coil'){for(let k=0;k<5;k++){const a=k/5*TAU;loop(t=>at(Math.cos(a+t*2.6)*.034,Math.sin(a+t*2.6)*.03,.008+Math.sin(t*Math.PI)*.028),.0115,.0105,18)}}
+  return{g:merge(L),B,at}}
+function flower(list,c,n,r,f=5){for(let k=0;k<f;k++){const a=k/f*TAU,x=V3().crossVectors(n,V3(0,1,.2)).normalize(),y=V3().crossVectors(n,x);const d=x.multiplyScalar(Math.cos(a)).addScaledVector(y,Math.sin(a));const p=[];for(let i=0;i<5;i++){const t=i/4;p.push(c.clone().addScaledVector(d,r*t).addScaledVector(n,r*.35*t*t))}tube(list,p,s=>r*.42*Math.sin(Math.PI*(s*.8+.12)),r*.05,{up:()=>n,rad:5})}}
+class Chain{constructor(n,len,at){this.n=n;this.seg=len/(n-1);this.p=[];this.o=[];for(let i=0;i<n;i++){const v=at.clone();v.y-=i*this.seg;this.p.push(v);this.o.push(v.clone())}}
+  step(anchor,collide,wind,damp=.93,g=-.0045,it=6){const{p,o,n,seg}=this;for(let i=1;i<n;i++){const x=p[i],vx=(x.x-o[i].x)*damp,vy=(x.y-o[i].y)*damp,vz=(x.z-o[i].z)*damp;o[i].copy(x);x.x+=vx+wind.x*i/n;x.y+=vy+g;x.z+=vz+wind.z*i/n}
+    p[0].copy(anchor);o[0].copy(anchor);for(let k=0;k<it;k++){for(let i=1;i<n;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=Math.hypot(dx,dy,dz)||1e-6,d=(L-seg)/L;if(i===1){b.x-=dx*d;b.y-=dy*d;b.z-=dz*d}else{b.x-=dx*d*.5;b.y-=dy*d*.5;b.z-=dz*d*.5;a.x+=dx*d*.5;a.y+=dy*d*.5;a.z+=dz*d*.5}collide(b,i/n)}}}}
