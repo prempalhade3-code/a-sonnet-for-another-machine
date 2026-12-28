@@ -43,3 +43,48 @@ def clip(f,a,b,at,g,fi,fo,lp=0):
     if lp:x=filt(x,140,lp,1)
     return x*db(g),at
 for f,a,b,at,g,fi,fo,lp,d in[('copy.mp3',0,7,SONG,2,.01,.4,0,11),('two-moons.mp3',0,20.5,46.3,1.0,.8,4,0,14.5),('two-moons.mp3',56,74.8,79.6,-2.5,1.5,2.5,0,11),
+  ('red-umbrella.wav',0,23.1,113.3,-1.0,.25,2.5,0,14),('one-or-two.mp3',1,25,134.6,-10,3,8,1500,5),('two-moons.mp3',88.6,111,158.6,0.5,3.5,.1,0,13)]:
+    q=z();x,at=clip(f,a,b,at,g,fi,fo,lp);add(q,x,at);org+=ducked(q,d)
+# ---- score: soft pads and plucks on the pitches of Two Moons
+F={'F1':-28,'C2':-21,'F2':-16,'G2':-14,'A2':-12,'C3':-9,'Eb3':-6,'F3':-4,'G3':-2,'A3':0,'Bb3':1,'C4':3,'D4':5,'Eb4':6,'F4':8,'G4':10,'A4':12,'C5':15,'Eb5':18,'F5':20,'G5':22,'A5':24,'C6':27}
+hz=lambda n:440*2**((F[n]-12)/12)
+pad=z();pl=z()
+def P(at,dur,notes,g,a=2.0,r=2.5):
+    n=int((dur+r)*SR);t=np.arange(n)/SR;e=np.minimum(1,t/a)**1.5*np.minimum(1,np.maximum(0,(dur+r-t)/r))**1.5;x=np.zeros((n,2))
+    for q in notes:
+        f=hz(q)
+        for c in(0,1):
+            for dt in(-.0016,.0011,.0023):
+                ph=rg.random()*6.28;v=1+.0012*np.sin(2*np.pi*(.13+.05*c)*t+ph);p=2*np.pi*f*(1+dt*(1 if c else -1))*np.cumsum(v)/SR+ph
+                x[:,c]+=np.sin(p)+.32*np.sin(2*p)*np.exp(-f/500)+.12*np.sin(3*p)
+    add(pad,x*e[:,None]/len(notes)/3,at,db(g))
+def K(at,note,g,pn=0,dec=2.6,br=.5):
+    f=hz(note);n=int(dec*1.6*SR);t=np.arange(n)/SR;x=np.zeros(n)
+    for h in range(1,9):x+=np.sin(2*np.pi*f*h*np.sqrt(1+.00025*h*h)*t+h)*np.exp(-t*(2.2+h*1.4)/dec*2)*br**(h-1)*abs(np.sin(np.pi*h*.21))
+    x*=np.minimum(1,t/.004);add(pl,x,at,db(g),pn)
+P(-1.5,6.2,['F2','C3','G3','A3'],-20);P(4,4.2,['F2','C3','Eb3','A3'],-20);P(7.6,4.6,['C2','G2','C3','F3','A3'],-19)
+for a,n in[(.35,'C5'),(1.0,'F5'),(2.75,'G5'),(3.4,'A5'),(4.9,'F4'),(5.6,'C5'),(6.5,'Eb5'),(7.2,'G5'),(8.6,'F5'),(9.6,'A4'),(10.7,'C5'),(11.5,'G4')]:K(a,n,-23,rg.uniform(-.5,.5))
+P(11.6,8.5,['F1','F2','C3'],-19);P(19.6,5,['F2','C3','G3'],-21);P(24.2,6,['F2','C3','Eb3','G3'],-20);P(29.8,5,['F2','A2','C3','G3'],-22);P(34,3.4,['F2','C3','F3'],-24,1,1.2)
+seq=['F4','C5','G4','Eb5','C5','A4','F4','G4']
+def pulse(a,b,g,st=.2273):
+    i=0;t=a
+    while t<b:
+        if rg.random()<.72:K(t,seq[(i*3+i//8)%8],g+rg.uniform(-3,1)+ (0 if i%4 else 2),.7*np.sin(i*1.3),.55,.35)
+        t+=st;i+=1
+pulse(13,29.5,-33)
+K(43.75,'C5',-20,-.2);K(43.9,'G5',-21,.2);K(44.1,'C6',-24,0);P(43.4,2.4,['F2','C3','A3'],-24,1,1.5)
+P(64.8,5.4,['F2','C3','G3'],-23);P(70,3,['Eb3','G3','C4'],-23,1);P(72.6,4,['F2','C3','A3','C4','G4'],-18.5,1.2);[K(72.9+i*.21,n,-23,(-1)**i*.4) for i,n in enumerate(['C4','F4','A4','C5','G5'])];P(76.4,3.4,['F2','C3'],-23,.8,2.2)
+P(97.4,4.4,['F1','C2','F2'],-17,2.5);P(100.5,4,['F2','C3','G3','A3'],-18);P(104,3.5,['C2','G2','C3','Eb3','G3'],-17);P(107,3.4,['F2','C3','F3','A3','C4'],-16.5);P(109.6,3.4,['F1','F2','C3','G3','A3','C4'],-16,1,2)
+up=['F3','C4','F4','G4','A4','C5','Eb5','F5','G5','A5','C6'];t=99.0;i=0
+while t<111.6:
+    q=(t-99)/12.6;K(t,up[int(min(10,rg.integers(0,4)+q*8))],-29+7*q,rg.uniform(-.6,.6),2.0);t+=.455-.2*q*(i%2);i+=1
+P(138.6,5.5,['F1','C2','G2'],-19,2);P(143.5,5.4,['F2','C3','G3'],-22);P(148.3,8.6,['F1','F2','C3','Eb3'],-20);pulse(150.2,156.9,-33)
+p0=T['n18']['start']+(T['n18']['end']-T['n18']['start'])*.44;pd=T['n19']['start']-.55-p0
+for i,n in enumerate(['G5','F5','Eb5','C5','A4','F4']):K(p0+pd*.40+i*.32+.1,n,-22,(i-2.5)*.2,2.8)
+P(156.6,4.5,['F1','C2'],-21,1.5,3)
+P(170,5.6,['F2','C3','G3','A3'],-22,2,2.9)
+score=db(2.5)*ducked(filt(pad,45,2400,1)*.9+pl+conv(pad*.5+pl,ir(3.2,4200))*.55,5.5)
+# ---- environment
+def noise(lo,hi):x=filt(rg.standard_normal((N,2)),lo,hi);return x/np.sqrt((x**2).mean())
+def slow(per,a,b):p=np.arange(0,DUR+per*2,per);return np.interp(tt,p,rg.uniform(a,b,len(p)))
+lakeE=env([(0,1),(11.2,1),(12.6,.0),(98.4,0),(104.5,1),(178,1),(178.6,.6)]);
