@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+
+# rendered output
+*.mp4
+film/frames/
+film/screens/
+film/audio/
+
+# third-party files, see README
+film/assets/
+reference/
