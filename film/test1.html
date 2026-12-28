@@ -1,0 +1,10 @@
+<!doctype html><title>look test</title><body style="margin:0;background:#333"><script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type=module>
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(1200,800);document.body.append(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color(0x556070);const c=new THREE.PerspectiveCamera(30,1.5,.05,50);
+s.add(new THREE.HemisphereLight(0xbfd0ff,0x806050,1.2));const d=new THREE.DirectionalLight(0xffe0c0,3);d.position.set(2,3,3);s.add(d);
+const g=await new GLTFLoader().loadAsync('assets/mpfb.glb');s.add(g.scene);window.G=g;window.T=THREE;
+const info=[];g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.frustumCulled=false;const b=new THREE.Box3().setFromObject(o);info.push([o.name,b.min.toArray().map(x=>+x.toFixed(3)),b.max.toArray().map(x=>+x.toFixed(3)),o.material.name,o.material.transparent,o.material.alphaTest])}if(o.isBone){const p=o.getWorldPosition(new THREE.Vector3());if(!/Hand.+\d|Orb/.test(o.name))info.push([o.name,p.toArray().map(x=>+x.toFixed(3))])}});
+window.INFO=info;window.shot=(x,y,z,tx,ty,tz)=>{c.position.set(x,y,z);c.lookAt(tx,ty,tz);r.render(s,c)};
+g.scene.traverse(o=>{if(/suit/.test(o.name))o.visible=false});shot(0,1.2,4.5,0,.9,0);window.READY=1;
+</script>
