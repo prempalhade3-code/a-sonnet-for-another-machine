@@ -198,3 +198,34 @@ export class Char{
     for(const m of this.morph)for(const n in m.morphTargetDictionary)m.morphTargetInfluences[m.morphTargetDictionary[n]]=F[n]||0;
     if(this.eyeM)this.eyeM.uE.value=bl;this.cloth(o,dt)}
   fset(n,q){this.D[n]=q}
+  cloth(o,dt){const{P,D,root,sd}=this,t=o.t,sp=this.spec;const wp=root.position.clone();const snap=!this.last||dt===0;const yaw=root.rotation.y;
+    if(snap){this.lag.set(0,0,0);this.lv.set(0,0,0);this.vel.set(0,0,0);this.yawv=0}else{const v=wp.clone().sub(this.last).divideScalar(dt);const acc=v.clone().sub(this.vel);this.vel.copy(v);let dy=yaw-this.ly;dy=Math.atan2(Math.sin(dy),Math.cos(dy));this.yawv=lerp(this.yawv,dy/dt,.25);const tgt=v.clone().multiplyScalar(-.16);tgt.clampLength(0,.3);this.lv.addScaledVector(this.lag,-60*dt).addScaledVector(tgt,60*dt).multiplyScalar(Math.exp(-5.5*dt));this.lag.addScaledVector(this.lv,dt)}
+    this.last=wp;this.ly=yaw;const inv=root.quaternion.clone().invert(),lag=this.lag.clone().applyQuaternion(inv),yv=this.yawv||0;const wind=V3(noise1(t*.35,sd)*.012+.006*Math.sin(t*1.3+sd),0,noise1(t*.3,sd+4)*.01).multiplyScalar(o.wind??1);
+    const W=V3(0,1.105,.012).sub(REST.Spine.p).applyQuaternion(D.Spine).add(P.Spine),qw=D.Spine,foldS=sp.seed||1,wk=o.walk||0,ph=o.phase||0;
+    const surf=(g,r0,hem,th0,th1,fk,fa,train,flare)=>{const{nu,nv}=g,v=V3();for(let j=0;j<=nv;j++){const y=j/nv,yy=Math.pow(y,1.15),rx=lerp(.138,.2,ss(0,.24,y))+flare*Math.pow(y,1.5)*.17+r0,rz=lerp(.108,.168,ss(0,.24,y))+flare*Math.pow(y,1.5)*.17+r0,Y=(W.y-hem)*yy,cx=lag.x*y*y+wind.x*y*y*2.2,cz=lag.z*y*y+wind.z*y*y*2.2,am=fa*ss(.02,.9,y);
+        for(let i=0;i<=nu;i++){const th=th0+(th1-th0)*i/nu,u=th+yv*-.10*y*y;const f=Math.sin(th*fk+foldS+.5*Math.sin(y*2+foldS)+wind.x*30*y)*.5+Math.sin(th*(fk*1.73|0)+foldS*2.3+y)*.28+Math.sin(th*(fk*.5|0)+foldS*.7+t*.5)*.32;const F=1+am*(f-.35*Math.abs(f));let x=Math.sin(u)*rx*F,z=Math.cos(u)*rz*F;z+=.034*Math.max(0,Math.cos(u))*(1-y);const back=Math.max(0,-Math.cos(u));z-=train*back*Math.pow(y,3);const kn=wk*.05*Math.max(0,Math.cos(u))*Math.sin(Math.PI*Math.min(1,y*1.1))*(Math.sin(u)>0?Math.max(0,Math.sin(ph)):Math.max(0,-Math.sin(ph)));z+=kn;
+          v.set(x,0,z).applyQuaternion(j<nv*.12?qw:qw.clone().slerp(QI,ss(.1,.5,y)));g.set(i,j,W.x+v.x+cx,W.y+v.y-Y,W.z+v.z+cz)}}g.done()};
+    surf(this.skirt,0,.015,-Math.PI,Math.PI,15,.23,sp.train??.1,.8);if(this.coat.m.visible)surf(this.coat,.016,.13,.5,TAU-.5,11,.16,(sp.train??.1)+.05,.93);
+    {const g=this.sash,v=V3();for(let j=0;j<=g.nv;j++)for(let i=0;i<=g.nu;i++){const th=i/g.nu*TAU,y=j/g.nv,bul=.006*Math.sin(Math.PI*y),tk=lerp(.80,1,ss(0,.16,y));v.set(Math.sin(th)*(.145+bul)*tk,.052-.125*y,Math.cos(th)*(.110+bul+.050*Math.max(0,Math.cos(th)))*tk).applyQuaternion(qw);g.set(i,j,W.x+v.x,W.y+v.y,W.z+v.z)}g.done()}
+    ['Left','Right'].forEach((S,si)=>{const g=this.sl[si],s=si?-1:1,a=P[S+'Arm'],e=P[S+'ForeArm'],h=P[S+'Hand'],sh=P[S+'Shoulder'];const c=V3(),d=V3(),w=V3(),up=V3(),gv=V3(0,-1,0),bk=V3(0,0,-1).applyQuaternion(D.Spine2);const st=a.clone().lerp(sh,.13);const wide=sp.sleeve??1,narrow=sp.guest?.55:1;
+      this.ss=this.ss||[V3(),V3()];const hv=this.ss[si];if(this.lh&&this.lh[si]&&!snap){const vv=h.clone().sub(this.lh[si]).divideScalar(dt);hv.lerp(vv.multiplyScalar(-.05).clampLength(0,.12),.2)}else hv.set(0,0,0);this.lh=this.lh||[];this.lh[si]=h.clone();
+      const DM=5;const ds=V3().subVectors(e,a).normalize();for(let j=0;j<=g.nv;j++){const y=Math.max(0,(j-DM)/(g.nv-DM)),ph0=j<DM?j/DM*Math.PI/2:Math.PI/2;const m=.5;if(y<m){const q=y/m;c.lerpVectors(st,e,q)}else{const q=(y-m)/(1-m);c.lerpVectors(e,h,q*1.02)}
+        const d1=V3().subVectors(e,st).normalize(),d2=V3().subVectors(h,e).normalize();d.copy(d1).lerp(d2,ss(.32,.68,y)).normalize();const hz=1-Math.abs(d.y);
+        w.crossVectors(d,gv);if(w.lengthSq()<.02)w.crossVectors(d,bk);w.normalize();up.crossVectors(w,d).normalize();if(up.y<0){up.negate()}
+        c.addScaledVector(ds,-.062*Math.cos(ph0));const r=lerp(.0675,.052,ss(0,.42,y))*Math.max(.02,Math.sin(ph0)),dr=(lerp(.0,.30*wide*narrow,Math.pow(ss(.12,1,y),1.3)));const ddir=gv.clone().multiplyScalar(lerp(.35,1,ss(.1,.6,hz))).addScaledVector(bk,(1-ss(.1,.7,hz))*.55);
+        for(let i=0;i<=g.nu;i++){const th=i/g.nu*TAU,cs=Math.cos(th),sn=Math.sin(th),lo=Math.max(0,-sn);const fold=1+.13*ss(.2,1,y)*Math.sin(lo*9+y*4+foldS)*lo;const wd=r*(1+.35*lo*y);
+          const x=c.x+w.x*cs*wd*fold+up.x*sn*r+ddir.x*lo*dr+hv.x*lo*y*y*2+wind.x*lo*y*1.5,yy=c.y+w.y*cs*wd*fold+up.y*sn*r+ddir.y*lo*dr+hv.y*lo*y,z=c.z+w.z*cs*wd*fold+up.z*sn*r+ddir.z*lo*dr+hv.z*lo*y*y*2+wind.z*lo*y*1.5;g.set(i,j,x,yy,z)}}g.done(-1)});
+    // hanging hair and ribbons (simulated in character space with inertial wind)
+    const Sp=P.Spine2.clone(),q2=D.Spine2,iq=q2.clone().invert();const side=V3(1,0,0).applyQuaternion(D.Spine1);const steps=snap?45:2;
+    for(const H of this.hangs){const bn=H.bone,an=H.at.clone().sub(REST[bn].p).applyQuaternion(D[bn]).add(P[bn]);
+      const col=(p,f)=>{const l=p.clone().sub(Sp).applyQuaternion(iq);l.y+=1.323;l.z+=-.017;if(l.y>1.0&&l.y<1.47){const w=1-Math.pow(Math.abs(l.y-1.22)/.34,2)*.35;if(H.back){const zb=-(.112*w+.006)*(H.back>1?1.12:1);if(l.z>zb)l.z=zb}else if(H.side){const zf=.135*w+.024;if(l.z<zf)l.z=lerp(l.z,zf,.6);const xx=.075;if(Math.abs(l.x)>.115)l.x=H.side*.115;if(l.x*H.side<.05)l.x=H.side*.05}else{if(l.z<.185)l.z=.185}l.y-=1.323;l.z-=-.017;p.copy(l.applyQuaternion(q2).add(Sp))}
+        if(H.back){const c=V3().copy(scalp.C).sub(REST.Head.p).applyQuaternion(D.Head).add(P.Head),dx=p.x-c.x,dy=p.y-c.y,dz=p.z-c.z,L=Math.hypot(dx,dy*.9,dz);if(L<.112){const k=.112/L;p.x=c.x+dx*k;p.z=c.z+dz*k-.002}}
+        if(p.y<1.02){const y=clamp((W.y-p.y)/(W.y),0,1),yy=Math.pow(y,1/1.15),R=lerp(.13,.185,ss(0,.24,yy))+Math.pow(yy,1.5)*.2+.03,cx=W.x+lag.x*yy*yy,cz=W.z+lag.z*yy*yy;const dx=p.x-cx,dz=p.z-cz,L=Math.hypot(dx,dz)||1e-5;if(H.front){if(dz<R+.05)p.z=cz+R+.05}else if(L<R){p.x=cx+dx/L*R;p.z=cz+dz/L*R}}};
+      const iw=lag.clone().multiplyScalar(.02).add(V3(wind.x*.05,0,wind.z*.05-(H.back?.0004:0)));if(yv)iw.x+=-yv*.0009*(H.back?-1:1);
+      if(snap){H.h.chain.p.forEach((p,i)=>{p.copy(an);p.y-=i*H.h.chain.seg;p.z+=H.back?-.02:H.front||H.side?.03:0;H.h.chain.o[i].copy(p)})}
+      for(let k=0;k<steps;k++)H.h.chain.step(an,col,iw,snap?.8:.94);H.h.build(side,H.back?V3(1,0,0).applyQuaternion(D.Head):null)}}
+  lod(h){this.hero.forEach(m=>m.visible=h)}
+  headPos(){return this.b.Head.getWorldPosition(V3()).add(V3(0,.085,0).multiplyScalar(this.root.scale.x))}
+}
+const QI=Q(),P0=V3();export function initP0(){P0.copy(REST.Spine2.p)}
+function basisTwist(fore,hand,axis){const d=hand.clone().multiply(fore.clone().invert());const p=axis.dot(V3(d.x,d.y,d.z));const tw=new THREE.Quaternion(axis.x*p,axis.y*p,axis.z*p,d.w);if(tw.lengthSq()<1e-8)return fore.clone();tw.normalize();return tw.multiply(fore)}
